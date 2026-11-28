@@ -170,12 +170,17 @@ import Testing
     @Test func csvFormulaProtection() {
         #expect(CSVExporter.protect("=SUM(A1:A3)") == "'=SUM(A1:A3)")
         #expect(CSVExporter.protect("+cmd") == "'+cmd")
+        #expect(CSVExporter.protect("  =SUM(A1:A3)") == "'  =SUM(A1:A3)")
+        #expect(CSVExporter.protect("\r\nvalue") == "'\r\nvalue")
+        #expect(CSVExporter.protect("＝SUM(A1:A3)") == "'＝SUM(A1:A3)")
+        #expect(CSVExporter.protect("-12.5") == "-12.5")
         #expect(CSVExporter.protect("Revenue") == "Revenue")
     }
 
     @Test func csvQuoting() {
         #expect(CSVExporter.quote("a,b", delimiter: ",") == "\"a,b\"")
         #expect(CSVExporter.quote("say \"hi\"", delimiter: ",") == "\"say \"\"hi\"\"\"")
+        #expect(CSVExporter.quote("line\r\nbreak", delimiter: ",") == "\"line\r\nbreak\"")
         #expect(CSVExporter.quote("plain", delimiter: ",") == "plain")
     }
 

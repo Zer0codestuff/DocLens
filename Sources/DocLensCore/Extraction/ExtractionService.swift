@@ -151,13 +151,17 @@ public enum TableBuilder {
         let runID = UUID()
         var cells: [CellRecord] = []
         var covered = Set<[Int]>()
-        for c in extracted.cells where c.row < extracted.rowCount && c.column < extracted.columnCount {
+        for c in extracted.cells where (0..<extracted.rowCount).contains(c.row) && (0..<extracted.columnCount).contains(c.column) {
             let key = [c.row, c.column]
             guard !covered.contains(key) else { continue }
-            for r in c.row..<(c.row + max(1, c.rowSpan)) { for k in c.column..<(c.column + max(1, c.colSpan)) { covered.insert([r, k]) } }
+            let rowSpan = min(max(1, c.rowSpan), extracted.rowCount - c.row)
+            let colSpan = min(max(1, c.colSpan), extracted.columnCount - c.column)
+            for r in c.row..<(c.row + rowSpan) {
+                for k in c.column..<(c.column + colSpan) { covered.insert([r, k]) }
+            }
             let source = SourceReference(documentID: document.id, pageIndex: c.pageIndex, regions: c.regions, method: c.method)
-            cells.append(CellRecord(runID: runID, row: c.row, column: c.column, rowSpan: max(1, c.rowSpan),
-                                    colSpan: max(1, c.colSpan), extractedText: c.text,
+            cells.append(CellRecord(runID: runID, row: c.row, column: c.column, rowSpan: rowSpan,
+                                    colSpan: colSpan, extractedText: c.text,
                                     sources: c.regions.isEmpty ? [] : [source], engineScore: c.score, flags: c.flags))
         }
         // Fill uncovered positions with explicit empty cells so every position is addressable.
@@ -168,17 +172,17 @@ public enum TableBuilder {
         }
         cells.sort { ($0.row, $0.column) < ($1.row, $1.column) }
 
-        let byPosition = Dictionary(cells.map { ([$0.row, $0.column], $0) }, uniquingKeysWith: { a, _ in a })
+        let cellsByRow = Dictionary(grouping: cells, by: \.row)
         var rows: [RowSpec] = []
         for r in 0..<extracted.rowCount {
             let segment = r < extracted.rowSegments.count ? extracted.rowSegments[r] : 0
-            let rowCells = cells.filter { $0.row == r }
+            let rowCells = cellsByRow[r] ?? []
             var role: RowRole = r < extracted.headerRowCount ? .header : .data
             var note: String?
             if rowCells.contains(where: { $0.flags.contains(CellFlag.repeatedHeader) }) {
                 role = .excluded
                 note = "Repeated header"
-            } else if role == .data, let first = byPosition[[r, 0]], isTotalLabel(first.text) {
+            } else if role == .data, let first = rowCells.first, first.column == 0, isTotalLabel(first.text) {
                 role = .total
                 note = "Detected total label"
             }
@@ -189,17 +193,19 @@ public enum TableBuilder {
         var columns: [ColumnSpec] = []
         let headerRows = rows.filter { $0.role == .header }.map(\.index)
         let dataRows = Set(rows.filter { $0.role == .data }.map(\.index))
-        let hint = TypeInference.decimalHint(cells.filter { dataRows.contains($0.row) }.map(\.text), settings: settings)
+        let dataCells = cells.filter { dataRows.contains($0.row) }
+        let dataCellsByColumn = Dictionary(grouping: dataCells, by: \.column)
+        let hint = TypeInference.decimalHint(dataCells.map(\.text), settings: settings)
         for c in 0..<extracted.columnCount {
             var parts: [String] = []
             for r in headerRows {
-                if let cell = cells.first(where: { $0.row == r && $0.column <= c && c < $0.column + $0.colSpan }) {
+                if let cell = cellsByRow[r]?.first(where: { $0.column <= c && c < $0.column + $0.colSpan }) {
                     let t = cell.text.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !t.isEmpty && parts.last != t { parts.append(t) }
                 }
             }
             let header = parts.joined(separator: " ")
-            let values = cells.filter { $0.column == c && dataRows.contains($0.row) }.map(\.text)
+            let values = (dataCellsByColumn[c] ?? []).map(\.text)
             let inferred = TypeInference.infer(header: header, values: values, settings: settings, decimalHint: hint)
             if c < table.columns.count, table.columns.count == extracted.columnCount {
                 var existing = table.columns[c]
