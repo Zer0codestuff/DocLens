@@ -562,7 +562,7 @@ final class AppModel {
             defer { isDetecting = false }
             do {
                 let found = try await VisionDocumentEngine.detectTables(documentURL: url, pageIndex: page, options: Preferences.extractionOptions)
-                guard currentDocument?.id == doc.id else { return }
+                guard currentDocument?.id == doc.id, currentPageIndex == page else { return }
                 let existing = tables(for: doc).flatMap(\.segments).filter { $0.pageIndex == page }
                 candidates = found.filter { c in !existing.contains { $0.region.intersectionOverUnion(c.region) > 0.5 } }
                 if found.isEmpty {
@@ -574,6 +574,7 @@ final class AppModel {
                         : "Found \(candidates.count) tables. Click one to extract.")
                 }
             } catch {
+                guard currentDocument?.id == doc.id, currentPageIndex == page else { return }
                 show(error, title: "Table detection failed")
             }
         }

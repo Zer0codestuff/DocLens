@@ -12,7 +12,7 @@ Everything runs locally. No accounts, no cloud processing.
 - **Review** the PDF next to an editable grid. Selecting a cell highlights its source region; clicking a value in the PDF selects its cell. Cells are unreviewed, need review, or reviewed, and that state is kept separate from automatic checks.
 - **Check** for conversion failures, ambiguous number formats, uneven rows, missing source evidence, schema changes, and totals that do not add up. A passing check never marks a cell as reviewed.
 - **Correct** values, column types, units, and number formats, with full undo and a per-cell history. Re-extraction creates a new version and carries corrections over instead of overwriting them.
-- **Export** CSV, XLSX (`Data`, `Sources`, `Corrections` sheets), and JSON with full provenance. Exports disclose unresolved issues and unreviewed cells, keep identifiers such as `00124` as text, and neutralize spreadsheet formulas in source text.
+- **Export** CSV, XLSX (`Data`, `Sources`, `Corrections`, `Checks`, and `About` sheets), and JSON with full provenance. Exports disclose unresolved issues and unreviewed cells, preserve identifiers such as `00124` in XLSX and JSON, and protect CSV fields against spreadsheet formulas by default. Spreadsheet apps may infer types when opening CSV files.
 - **Reuse** a reviewed table as a recipe and apply it to other documents in a cancellable queue. Recipes locate the table by header text, fall back to the saved position, and snap to the detected table. Every result still needs review.
 - **Multipage tables**: add regions on other pages. Repeated header rows are marked and excluded from the data.
 

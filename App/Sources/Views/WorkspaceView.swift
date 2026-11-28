@@ -48,6 +48,7 @@ struct WorkspaceToolbar: ToolbarContent {
                     Label("Detect Tables", systemImage: "viewfinder")
                 }
             }
+            .accessibilityLabel("Detect Tables")
             .help("Find tables on the current page (⇧⌘D)")
             .disabled(model.isDetecting)
         }

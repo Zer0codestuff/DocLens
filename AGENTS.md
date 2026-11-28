@@ -20,7 +20,7 @@ Chosen without a separate confirmation (the user asked to proceed without questi
 
 ```sh
 swift build                      # core and CLI
-swift test                       # 35 tests, a few seconds once Vision is warm
+swift test                       # core tests
 swift test --filter WorkflowTests
 xcodegen generate                # after adding or removing app files
 xcodebuild -project DocLens.xcodeproj -scheme DocLens -configuration Debug -derivedDataPath .build/xcode build
@@ -39,10 +39,7 @@ There are no UI tests. The UI was checked by hand with real mouse and keyboard i
 - Stage 1 (engine evaluation) is done on a synthetic 13-document corpus. Stage 2 (single-table workflow) and most of stage 3 (multipage segments, recipes, batch queue, extraction cache) are implemented.
 - Benchmarks: `Evaluation/benchmark.md` (built-in engines), `Evaluation/benchmark-docling.md`, `Evaluation/docling-comparison.md`. Text layer: 100% exact cells on all 10 digital documents. Scans: Vision Document 65 to 94%, Docling 81 to 100%.
 
-## Recent changes
-
-- October 7, 2026: implemented the core, CLI, app, tests, corpus, and benchmarks. UI fixes from hands-on testing: PDF zoom to the table that survives resizing and launch, top of a newly opened page no longer hidden, decimal-format resolution at table level with type re-inference, export format picker layout, recipe default names, apply-recipe checkboxes, recipe placement snapped to the detected table, recipe queue popover sizing, Settings window height, and candidate labels without Vision's unreliable row and column counts.
-- October 7, 2026: published the repository and merged the implementation as PRs #1 to #8 (model, normalization, extraction, store and recipes, exporters, CLI and evaluation, app, docs).
+GitHub Actions runs the Swift package build and tests and builds the generated macOS app on macOS 26.
 
 ## Project preferences and constraints
 

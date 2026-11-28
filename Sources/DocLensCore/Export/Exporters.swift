@@ -150,20 +150,27 @@ public enum ExportError: Error, LocalizedError {
 }
 
 public enum CSVExporter {
-    static let formulaPrefixes: Set<Character> = ["=", "+", "-", "@", "\t", "\r"]
+    private static let formulaPrefixes: Set<Unicode.Scalar> = ["=", "+", "-", "@", "＝", "＋", "－", "＠"]
+    private static let controlPrefixes: Set<Unicode.Scalar> = ["\t", "\r", "\n"]
 
-    /// Neutralizes text that spreadsheet applications would evaluate as a formula.
+    /// Neutralizes text that spreadsheet applications may evaluate as a formula.
     public static func protect(_ text: String) -> String {
-        guard let first = text.first, formulaPrefixes.contains(first) else { return text }
-        if first == "-" || first == "+" {
-            // A lone sign or a plain signed number is not evaluated as a formula.
-            if text.count == 1 || !NumberParsing.interpretations(text).isEmpty { return text }
+        let prefix = text.unicodeScalars.prefix {
+            CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0)
+        }
+        if prefix.contains(where: controlPrefixes.contains) { return "'" + text }
+        guard let first = text.unicodeScalars.dropFirst(prefix.count).first,
+              formulaPrefixes.contains(first) else { return text }
+        // Preserve plain signed numbers. Other source spellings are arbitrary text, even in numeric columns.
+        if prefix.isEmpty, (first == "-" || first == "+"),
+           text.range(of: #"\A[+-](?:[0-9]+(?:[.,][0-9]+)?)?\z"#, options: .regularExpression) != nil {
+            return text
         }
         return "'" + text
     }
 
     public static func quote(_ field: String, delimiter: String) -> String {
-        if field.contains(delimiter) || field.contains("\"") || field.contains("\n") || field.contains("\r") {
+        if field.contains(delimiter) || field.unicodeScalars.contains(where: { $0 == "\"" || $0 == "\n" || $0 == "\r" }) {
             return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
         return field
@@ -178,7 +185,7 @@ public enum CSVExporter {
         for row in dataset.rows {
             var fields = row.map { v -> String in
                 var text = v.text
-                if options.protectFormulas && v.number == nil { text = protect(text) }
+                if options.protectFormulas { text = protect(text) }
                 return quote(text, delimiter: d)
             }
             if options.includeReviewColumn {
@@ -336,7 +343,8 @@ public enum XLSXExporter {
             case "<": out += "&lt;"
             case ">": out += "&gt;"
             case "\"": out += "&quot;"
-            case "\t", "\n", "\r": out.unicodeScalars.append(scalar)
+            case "\r": out += "&#13;"
+            case "\t", "\n": out.unicodeScalars.append(scalar)
             default:
                 // XML 1.0 forbids most control characters.
                 if scalar.value < 0x20 || (0xFFFE...0xFFFF).contains(scalar.value) { continue }
